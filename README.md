@@ -67,3 +67,7 @@ vendor/               Bundled third-party libraries and pose model
 ## Built with
 
 Plain JavaScript, HTML and CSS, with [Three.js](https://threejs.org) (MIT) for 3D and [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (Apache-2.0) for body tracking. Both are bundled in `vendor/`.
+
+## License
+
+The game code is under the [MIT License](LICENSE). The libraries in `vendor/` keep their own licenses, listed in [vendor/LICENSES.txt](vendor/LICENSES.txt).
