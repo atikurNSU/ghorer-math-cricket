@@ -1,0 +1,4 @@
+* text=auto
+vendor/** linguist-vendored -text
+*.wasm binary
+*.jpg binary

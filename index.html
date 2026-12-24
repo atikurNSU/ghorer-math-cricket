@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>ঘরের মাঠ ক্রিকেট</title>
+<meta name="claude:search" content="ঘরের মাঠ: a 3D cricket batting game in Bangla played with a webcam. The player stands in front of the camera and swings a real stick as the bat; the page tracks the upper body and stick to work out timing, direction and power. First-person batsman view in a floodlit stadium with crowd, bowler run-ups, a pitch marker, scoreboard and a corner field map. Has run chases, eight star-rated challenges, nets, risky extra runs by jogging on the spot, a form meter and Bangla commentary. Also playable by swipe, mouse or keyboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{--board:#0f3529;--deep:#0a251d;--chalk:#f6f4ea;--dim:#b9cbbd;--red:#e5352c;--sun:#ffcf6b;--line:rgba(246,244,234,.2);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(#1a1d4a,#5a3f7d 38%,#f0875f 60%,#2f7d32 61%,#1c5a26);color:var(--chalk);font:500 17px/1.45 "Anek Bangla","Noto Sans Bengali",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pane{background:var(--board);border:1px solid var(--line);border-radius:10px}
+.btn{background:var(--chalk);color:var(--deep);font-weight:700;border-radius:9px;padding:9px 20px}
+.btn.red{background:var(--red);color:#fff}.btn.ghost{background:transparent;color:var(--chalk);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn:hover{filter:brightness(1.08)}.btn[disabled]{opacity:.5;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="ব্যাটসম্যানের চোখে ক্রিকেট মাঠ"></canvas>
+<video id="vid" playsinline muted style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+
+<style>
+#hud{position:fixed;inset:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none;transition:opacity .3s}
+#hud>*{position:absolute}
+#score{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:clamp(214px,27vw,350px);overflow:hidden}
+#score .top{display:flex;align-items:baseline;gap:10px;padding:8px 14px 2px}
+#sRuns{font-size:clamp(38px,4.6vw,64px);font-weight:800;line-height:1.05;font-stretch:88%;font-variant-numeric:tabular-nums}
+#sOvers{font-size:clamp(17px,1.7vw,23px);font-weight:600;color:var(--dim);margin-left:auto;text-align:right;line-height:1.2}
+#sNeed{padding:0 14px 8px;font-size:clamp(16px,1.6vw,21px);font-weight:700;color:var(--sun);line-height:1.25}
+#sBat{background:var(--deep);padding:7px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;font-size:clamp(15px,1.35vw,18px);line-height:1.35}
+#sBat b{font-weight:700}#sBat .on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:7px;vertical-align:2px}#sBat .off{color:var(--dim)}
+#sBat .bw{border-top:1px solid var(--line);padding-top:4px;margin-top:3px;color:var(--dim)}
+#over{display:flex;gap:5px;padding:7px 14px 9px;flex-wrap:wrap;min-height:41px}
+#over i{font-style:normal;font-weight:700;font-size:15px;min-width:25px;height:25px;padding:0 5px;border-radius:13px;display:grid;place-items:center;background:rgba(246,244,234,.14);line-height:1}
+#over i.b4{background:#1f7fd1}#over i.b6{background:#f6f4ea;color:#0a251d}#over i.w{background:var(--red)}#over i.x{background:#8a6a1f}
+#right{right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+#rh{display:flex;align-items:center;gap:9px;padding:0 14px 10px;font-size:15px;font-weight:600;color:var(--dim);line-height:1.1}#rh i{flex:1;height:9px;border-radius:5px;background:var(--deep);overflow:hidden}#rh b{display:block;height:100%;width:0;background:var(--sun);transition:width .4s}
+#rh.hot{color:#ff9a4d}#rh.hot b{background:#ff6a1f}
+#score.hot{border-color:#ff6a1f}
+#runB{left:50%;transform:translateX(-50%);bottom:max(26%,150px);pointer-events:auto;font-size:clamp(22px,2.6vw,32px);padding:14px 30px;box-shadow:0 5px 0 #8d1712;line-height:1.15}#runB small{display:block;font-size:.62em;font-weight:600}
+#runB:active{transform:translate(-50%,4px);box-shadow:none}
+#mapBox{width:var(--mw);pointer-events:auto;cursor:pointer;padding:0;overflow:hidden;transition:width .35s;--mw:clamp(132px,21vw,256px);text-align:left}
+#mapBox.big{--mw:min(440px,64vw)}
+#mapBox .t{display:flex;justify-content:space-between;gap:8px;padding:6px 11px 4px;font-size:15px;font-weight:700;line-height:1.25}
+#mapBox:not(.big) .t em{display:none}
+#mapBox .t em{font-style:normal;color:var(--sun);white-space:nowrap}
+#map{display:block;width:100%;aspect-ratio:1}
+#camBox{left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));width:clamp(124px,19vw,250px);overflow:hidden}
+#cam{display:block;width:100%;aspect-ratio:4/3;background:var(--deep)}
+#camS{padding:4px 10px 5px;font-size:15px;font-weight:600;line-height:1.25;display:flex;gap:7px;align-items:center}
+#camS::before{content:"";width:9px;height:9px;border-radius:50%;background:#7d8f84;flex:none}#camS.ok::before{background:#5fe08a}#camS.bad::before{background:var(--red)}
+#card{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:clamp(206px,25vw,330px);padding:10px 14px 12px;transition:opacity .25s,transform .25s}
+#card.hide{opacity:0;transform:translateY(10px)}
+#card h3{margin:0;font-size:clamp(21px,2.1vw,29px);line-height:1.15;font-weight:800}
+#card p{margin:2px 0 0;font-size:clamp(15px,1.35vw,18px);color:var(--dim);line-height:1.35}
+#tbar{height:26px;margin-top:8px;position:relative;font-size:14px}
+#tbar .r{position:absolute;left:0;right:0;top:4px;height:9px;border-radius:5px;background:linear-gradient(90deg,#e5352c,#e0a12f 27%,#4fbf67 42% 58%,#e0a12f 73%,#e5352c)}
+#tbar .m{position:absolute;top:-1px;width:5px;height:19px;margin-left:-2.5px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px var(--board)}
+#tlab{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);line-height:1}
+#ball{left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));padding:6px 16px;text-align:center;font-weight:700;font-size:clamp(17px,1.9vw,25px);line-height:1.2;transition:opacity .2s;white-space:nowrap}
+#ball small{display:block;font-size:.72em;font-weight:500;color:var(--dim)}
+#ball.hide{opacity:0}
+#big{left:0;right:0;top:27%;text-align:center;font-weight:800;font-size:clamp(72px,13vw,180px);line-height:1;color:#fff;text-shadow:0 6px 0 rgba(10,37,29,.85),0 0 50px rgba(10,37,29,.6);opacity:0}
+#big.pop{animation:pop 1.7s both}#big.out{color:#ff6257}
+@keyframes pop{0%{opacity:0;transform:scale(.5)}14%{opacity:1;transform:scale(1.08)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.03)}}
+#say{left:50%;transform:translateX(-50%);bottom:max(15%,96px);max-width:min(720px,calc(100vw - 2*clamp(206px,25vw,330px) - 52px));width:max-content;padding:9px 20px;font-size:clamp(19px,2.4vw,32px);font-weight:700;text-align:center;line-height:1.25;transition:opacity .25s}
+#say.hide{opacity:0}
+#tools{display:flex;gap:6px;pointer-events:auto}
+#tools button,.ic{width:44px;height:44px;border-radius:9px;background:var(--board);border:1px solid var(--line);display:grid;place-items:center;padding:0}
+#tools svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:640px){#score{width:min(214px,56vw)}#sRuns{font-size:34px}#sOvers .rr{display:none}#sOvers{white-space:nowrap;font-size:16px}#big{top:36%}#over i{min-width:22px;height:23px;font-size:14px}#ball{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px)}#say{bottom:216px;max-width:calc(100vw - 28px)}#runB{bottom:250px}#sBat .off{display:none}#mapBox .t{font-size:14px;padding:5px 8px 3px}#card{width:min(236px,calc(100vw - 160px));padding:8px 11px 10px}}
+@media(max-height:560px) and (min-width:641px){#sBat .off,#sBat .bw{display:none}#mapBox:not(.big){--mw:150px}#camBox{width:150px}#say{bottom:14px}}
+</style>
+<div id="hud" hidden>
+  <section id="score" class="pane" aria-label="স্কোরবোর্ড">
+    <div class="top"><span id="sRuns">০/০</span><span id="sOvers"></span></div>
+    <div id="sNeed"></div>
+    <div id="sBat"></div>
+    <div id="over"></div>
+    <div id="rh" aria-label="ছন্দ"><span id="rhT">ছন্দ</span><i><b id="rhB"></b></i></div>
+  </section>
+  <div id="ball" class="pane hide"></div>
+  <div id="right">
+  <button id="mapBox" class="pane" aria-label="ফিল্ডিং ম্যাপ, বড় করতে চাপুন"><span class="t"><span id="mapT">ফিল্ডিং</span><em id="mapP"></em></span><canvas id="map"></canvas></button>
+  <div id="tools">
+    <button id="bPause" aria-label="থামান"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="bSound" aria-label="শব্দ চালু বা বন্ধ"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path id="sndW" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
+    <button id="bFull" aria-label="পুরো স্ক্রিন"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  </div>
+  <div id="camBox" class="pane" hidden><canvas id="cam" width="320" height="240"></canvas><div id="camS">ক্যামেরা</div></div>
+  <section id="card" class="pane hide" aria-live="polite"><h3 id="cT"></h3><p id="cD"></p><div id="cW"><div id="tbar"><div class="r"></div><div class="m" id="tm"></div></div><div id="tlab"><span>আগে</span><span id="tTxt"></span><span>দেরি</span></div></div></section>
+  <button id="runB" class="btn red" hidden>আরেক রান!<small id="runT"></small></button>
+  <div id="say" class="pane hide" role="status"></div>
+  <div id="big"></div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;overflow:auto;display:grid;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));touch-action:pan-y}
+#menu{align-items:start;justify-items:start;background:linear-gradient(90deg,rgba(10,37,29,.72),rgba(10,37,29,0) 62%)}
+#menu .in{width:min(560px,100%);display:grid;gap:14px;margin-top:auto;align-self:end}
+h1{margin:0;font-weight:800;font-size:clamp(58px,11vw,124px);line-height:.95;font-stretch:84%;text-shadow:0 4px 0 rgba(10,37,29,.7)}
+#menu .lead{margin:0 0 4px;font-size:clamp(18px,2.2vw,23px);font-weight:600;max-width:30ch;line-height:1.35;text-shadow:0 1px 6px rgba(10,37,29,.8)}
+.set{padding:12px 14px;display:grid;gap:9px}
+.row{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:10px;font-weight:600}
+.seg{display:flex;background:var(--deep);border-radius:8px;padding:3px}
+.seg button{flex:1;border-radius:6px;font-weight:600;padding:5px 4px;min-height:44px;line-height:1.15;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--chalk);color:var(--deep);font-weight:700}
+#chs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#chs button{background:var(--deep);border-radius:8px;padding:5px 11px;text-align:left;font-weight:600;line-height:1.2;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#chs button[aria-pressed=true]{background:var(--chalk);color:var(--deep);font-weight:700}
+#chs svg{width:48px;height:16px;flex:none}
+#chD{margin:0;font-size:16px;line-height:1.35;color:var(--sun);font-weight:600}
+#cont{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;font-weight:600;line-height:1.3}#cont span{flex:1}
+.go{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:9px;position:sticky;bottom:0;z-index:2}.go .btn{box-shadow:0 0 0 5px rgba(10,37,29,.55)}
+#menu.ch h1{font-size:clamp(44px,6vw,68px)}#menu.ch .lead{display:none}#menu.ch .in{gap:10px}#menu.ch .set{gap:7px;padding:10px 12px}.go .btn{padding:12px 10px;font-size:clamp(17px,2vw,20px);line-height:1.2;min-height:58px}
+.fine{margin:0;font-size:15px;color:#dfe8df;line-height:1.4;text-shadow:0 1px 5px rgba(10,37,29,.9)}
+.fine button{text-decoration:underline;text-underline-offset:3px;min-height:0;padding:0;font-weight:700}
+#acts{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+@media(max-width:640px){#menu{background:linear-gradient(0deg,rgba(10,37,29,.85),rgba(10,37,29,0) 78%)}.row{grid-template-columns:64px minmax(0,1fr)}}
+@media(max-height:620px) and (min-width:641px){h1{font-size:60px}#menu .in{gap:9px}#menu .lead{display:none}}
+</style>
+<main id="menu" class="ov">
+  <div class="in">
+    <h1>ঘরের মাঠ</h1>
+    <p class="lead">হাতের স্টিকটাই ব্যাট। ক্যামেরার সামনে দাঁড়ান, বোলার দৌড় শুরু করবে।</p>
+    <div class="pane" id="cont" hidden><span id="contT"></span><button class="btn" id="contB">চালিয়ে যান</button></div>
+    <div class="set pane">
+      <div class="row"><span>খেলা</span><div class="seg" data-k="mode"><button data-v="chase">রান তাড়া</button><button data-v="challenge">চ্যালেঞ্জ</button><button data-v="practice">নেট</button></div></div>
+      <div class="row" id="rOv"><span>ওভার</span><div class="seg" data-k="overs"><button data-v="2">২</button><button data-v="5">৫</button><button data-v="10">১০</button><button data-v="20">২০</button></div></div>
+      <div id="rCh" hidden><div id="chs"></div><p id="chD" style="margin-top:8px"></p></div>
+      <div class="row"><span>বোলিং</span><div class="seg" data-k="level"><button data-v="easy">সহজ</button><button data-v="medium">মাঝারি</button><button data-v="hard">কঠিন</button></div></div>
+      <div class="row"><span>আপনি</span><div class="seg" data-k="hand"><button data-v="1">ডানহাতি</button><button data-v="-1">বাঁহাতি</button></div></div>
+      <div class="row"><span>ধারাভাষ্য</span><div class="seg" data-k="voice"><button data-v="0">শুধু লেখা</button><button data-v="1">গলায় শুনব</button></div></div>
+    </div>
+    <div class="go"><button class="btn red" id="goCam">ক্যামেরা দিয়ে খেলুন</button><button class="btn" id="goTouch">টাচ বা মাউসে খেলুন</button></div>
+    <p class="fine" id="rec" hidden></p>
+    <p class="fine" id="mNote"><button id="bHelp">কীভাবে মারবেন দেখুন</button>। ক্যামেরার ছবি এই ডিভাইসেই থাকে, কোথাও পাঠানো হয় না।</p>
+  </div>
+  <div id="acts"><claude-header style="--claude-background:#0f3529;--claude-color:#f6f4ea"></claude-header></div>
+</main>
+
+<style>
+.sheet{place-items:center;background:rgba(8,28,22,.7)}
+.sheet>.pane{width:min(780px,100%);padding:clamp(16px,3vw,28px);display:grid;gap:14px}
+.sheet h2{margin:0;font-size:clamp(27px,4.2vw,44px);line-height:1.1;font-weight:800}
+.sheet p{margin:0}
+#setup .pane{width:min(900px,100%)}
+#setV{position:relative;background:var(--deep);border-radius:8px;overflow:hidden}
+#setC{display:block;width:100%;aspect-ratio:4/3;max-height:52vh;object-fit:contain}
+#setT{font-size:clamp(23px,3.6vw,38px);font-weight:800;line-height:1.2;min-height:2.4em}
+#setBar{height:12px;border-radius:6px;background:var(--deep);overflow:hidden}#setBar i{display:block;height:100%;width:0;background:var(--sun)}
+.acts{display:flex;gap:9px;flex-wrap:wrap}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 18px}
+.how figure{margin:0}.how svg{display:block;width:100%;height:auto;background:var(--deep);border-radius:8px}.how figcaption{font-size:15.5px;line-height:1.35;margin-top:6px;color:var(--dim)}.how b{display:block;color:var(--chalk);font-size:19px}
+.tbl{width:100%;border-collapse:collapse;font-size:16.5px;font-variant-numeric:tabular-nums}.tbl th{font-weight:600;color:var(--dim);text-align:right;padding:2px 7px;font-size:15px}.tbl td{padding:4px 7px;text-align:right;border-top:1px solid var(--line)}.tbl :first-child{text-align:left;padding-left:0}.tbl .n td{font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start}.two canvas{width:100%;aspect-ratio:1;display:block}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}.two canvas{width:72%;margin:auto}}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px 16px;align-items:center;font-weight:600}.opt input[type=range]{width:100%;accent-color:var(--sun);height:32px}
+.opt label{cursor:pointer}.opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--red)}
+</style>
+<div id="setup" class="ov sheet" hidden><div class="pane">
+  <div id="setV"><canvas id="setC" width="640" height="480"></canvas></div>
+  <div id="setT" role="status">ক্যামেরা চালু হচ্ছে</div>
+  <div id="setBar"><i></i></div>
+  <div class="acts"><button class="btn ghost" id="setSkip" hidden>এই ধাপ বাদ দিন</button><button class="btn ghost" id="setBack">মেনুতে ফিরুন</button><button class="btn" id="setTouch" hidden>টাচ বা মাউসে খেলুন</button></div>
+</div></div>
+
+<div id="help" class="ov sheet" hidden><div class="pane">
+  <h2>স্টিক যেভাবে ঘোরাবেন, বল সেভাবে যাবে</h2>
+  <div class="how" id="how"></div>
+  <p>ক্যামেরা বুকসমান উচ্চতায় রাখুন আর দেড় থেকে দুই মিটার দূরে দাঁড়ান, যাতে মাথা থেকে কোমর আর স্টিকটা পুরো দেখা যায়। আশপাশে মানুষ বা ভাঙার মতো জিনিস রাখবেন না।</p>
+  <p><b>আরেক রান:</b> বল ফিল্ডারের কাছে থাকতে জায়গায় দাঁড়িয়ে দৌড়ান, তাহলে ব্যাটসম্যানরা বাড়তি এক রানের ঝুঁকি নেবে। থ্রো আগে পৌঁছালে রান আউট। টাচে লাল বোতাম, কিবোর্ডে Space।</p>
+  <p><b>ছন্দ:</b> ঠিক সময়ে মারলে ছন্দের দাগ ভরে। পুরো ভরলে ছয় বলের জন্য ব্যাটে আগুন: শট আরও জোরে, টাইমিংয়ে বাড়তি ছাড়।</p>
+  <p>টাচ বা মাউসে: বল কাছে এলে যেদিকে মারবেন সেদিকে টান দিন, শুধু চাপ দিলে ডিফেন্স। কিবোর্ডে: তীর চিহ্নে মারুন, নিচের তীরে ডিফেন্স, Shift চেপে ধরলে জোরে।</p>
+  <div class="acts"><button class="btn" id="helpX">বুঝেছি</button></div>
+</div></div>
+
+<div id="pause" class="ov sheet" hidden><div class="pane">
+  <h2 id="pauseT">খেলা থেমে আছে</h2>
+  <div class="opt">
+    <span>টাইমিং সমন্বয় <span id="offV"></span></span><input type="range" id="off" min="-150" max="150" step="10" value="0" aria-label="টাইমিং সমন্বয়">
+    <label for="autoOff">টাইমিং নিজে থেকে ঠিক হোক</label><input type="checkbox" id="autoOff" checked>
+    <label for="showBat">সামনে ব্যাট দেখান</label><input type="checkbox" id="showBat" checked>
+  </div>
+  <p style="color:var(--dim)">ঠিক সময়ে মেরেও যদি বারবার “দেরি” দেখায়, সমন্বয় ডানে সরান। বারবার “আগে” দেখালে বাঁয়ে।</p>
+  <div class="acts"><button class="btn red" id="pGo">খেলা চালান</button><button class="btn ghost" id="pCal" hidden>স্টিক আবার চেনান</button><button class="btn ghost" id="pHelp">কীভাবে মারবেন</button><button class="btn ghost" id="pEnd">মেনুতে ফিরুন</button></div>
+</div></div>
+
+<div id="sheet" class="ov sheet" hidden><div class="pane">
+  <h2 id="shT"></h2><p id="shS" style="font-size:19px;font-weight:600"></p>
+  <div class="two"><div><table class="tbl" id="tBat"></table><table class="tbl" id="tBow" style="margin-top:12px"></table></div><div><canvas id="wag" width="440" height="440" aria-label="কোন দিকে কত রান"></canvas><p style="text-align:center;font-size:15px;color:var(--dim);margin-top:6px"><b style="color:#ffcf6b">হলুদ</b> চার, <b style="color:#fff">সাদা</b> ছক্কা</p></div></div>
+  <div class="acts"><button class="btn red" id="shGo"></button><button class="btn ghost" id="shMenu">মেনু</button></div>
+</div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/cricket.js"></script>
+<script src="js/batting.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/world.js"></script>
+<script src="js/talk.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
