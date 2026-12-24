@@ -2,6 +2,8 @@
 
 A first-person 3D cricket batting game in Bangla that runs in the browser. Stand in front of a webcam and swing a real stick: the game tracks your body and the stick, and turns the swing into a shot. No camera? Play with touch, mouse or keyboard.
 
+**[▶ Play in your browser](https://atikurnsu.github.io/ghorer-math-cricket/)**
+
 ![Main menu in the floodlit stadium](docs/menu.jpg)
 
 ![Facing a fast bowler, with the pitch marker, scoreboard and field map](docs/bowling.jpg)
@@ -17,7 +19,7 @@ A first-person 3D cricket batting game in Bangla that runs in the browser. Stand
 - **Bangla commentary** as text, or spoken if the device has a Bangla voice.
 - **Saved progress:** unfinished matches and records are kept in the browser.
 
-## Run it
+## Run it locally
 
 There is nothing to install or build, but the game needs a local web server because browsers block the camera model when `index.html` is opened directly as a file.
 
